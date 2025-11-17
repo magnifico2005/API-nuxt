@@ -12,4 +12,9 @@ export default defineNuxtConfig({
     '@nuxt/test-utils',
     '@nuxt/ui'
   ]
+,
+    plugins: [
+    '~/plugins/maska.client.js',
+    '~/plugins/teste.client.js'
+  ]
 })

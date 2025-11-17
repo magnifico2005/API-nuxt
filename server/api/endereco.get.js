@@ -1,19 +1,20 @@
-import {defineEventHandler , getQuery } from 'h3'
-import {$fetch} from 'ofetch'
+export default defineEventHandler(async (event) => {
+  const query = getQuery(event)
 
+  const uf = query.uf
+  const cidade = query.cidade
+  const rua = query.rua
 
-export default defineEventHandler (async (event) => {
-    const {uf,cidade,rua } = getQuery(event)
+  if (!uf || !cidade || !rua) {
+    return []
+  }
 
-    if( !uf ||!cidade || !rua){
-        return[]
-    }
+  const ufEncoded = encodeURIComponent(uf)
+  const cidadeEncoded = encodeURIComponent(cidade)
+  const ruaEncoded = encodeURIComponent(rua)
 
+  const url = `https://viacep.com.br/ws/${ufEncoded}/${cidadeEncoded}/${ruaEncoded}/json/`
 
-const url = `https://viacep.com.br/ws/${uf}/${enderecoURIComponent(cidade)}/$encodeURIComponent(rua)}/json/`
-
-const data = await $fetch(url)
-
-return Array.isArray(data) ? data : []
-
+  const result = await $fetch(url)
+  return result
 })

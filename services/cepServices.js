@@ -10,13 +10,12 @@ export async function buscarCep(cep) {
 }
 
 export async function buscarEnderecos(uf, cidade, rua) {
-    if(!uf || !cidade || !rua || rua.length < 3){
-        return []
+  return await $fetch('/api/endereco', {
+    method: 'GET',
+    query: {
+      uf,
+      cidade,
+      rua
     }
-    
-    const url = `/api/endereco?uf=${uf}&cidade=${encodeURIComponent(cidade)}&rua=${encodeURIComponent(rua)}`
-
-    const result = await $fetch(url)
-
-    return Array.isArray(result) ? result :[]
+  })
 }

@@ -6,7 +6,7 @@
     <ClientOnly>
       <input
         v-model="cep"
-        v-maska="'#####-###'"
+       v-maska="{ mask: '#####-###' }"
         class="input"
         type="text"
         placeholder="Digite o CEP"
@@ -19,35 +19,56 @@
 
 
      <h2>Buscar por endereço</h2>
-     <div class="form ">
-       <select v-model="uf" class="select">
-       <option disabled value="UF">UF</option>
-       <option v-for="sigla in ufs" key="sigla" :value="sigla">{{ sigla }}</option>
-       </select>
+     <div class="form">
+  <select v-model="uf" class="select">
+    <option disabled value="UF">UF</option>
+    <option v-for="sigla in ufs" :key="sigla" :value="sigla">
+      {{ sigla }}
+    </option>
+  </select>
 
-       <input
-       v-model="cidade"
-       class="input"
-       type="text"
-       placeholder="Cidade"/>   
-     </div>
-       <input
-       v-model="rua"
-       class="input"
-       type="text"
-       placeholder="Digite o nome da Rua"   
-       @input="onChangeRua"/>
+  <input
+    v-model="cidade"
+    class="input"
+    type="text"
+    placeholder="Cidade"
+  />
+</div>
 
-        <ul v-if="sugestoes.length" class="sugestoes">
-        <li
-        v-for="item  in sugestoes"
-        :key="item.cep + item.logradouro"
-        @click="selecionarEndereco(item)">
+<!-- CAMPO DA RUA + AUTOCOMPLETE -->
+<div style="position: relative;">
+  <input
+    v-model="rua"
+    class="input"
+    type="text"
+    placeholder="Digite a rua"
+    @input="onChangeRua"
+    @blur="fecharSugestoes"
+  />
 
-        {{  item.logradouro }} - {{  item.bairro }} - ({{  item.localidade }} - {{ item.uf }})
-        -  CEP: {{ item.cep }}
-        </li>
-        </ul>
+  <ul
+    v-if="dropdownAtivo && (sugestoes.length || carregando)"
+    class="sugestoes"
+    style="position: absolute; width: 100%; z-index: 50"
+  >
+    <!-- Loading -->
+    <li v-if="carregando" class="loading">
+      🔄 Carregando...
+    </li>
+
+    <!-- Lista -->
+    <li
+      v-for="item in sugestoes"
+      :key="item.cep + item.logradouro"
+      @mousedown.prevent="selecionarEndereco(item)"
+    >
+      <b>{{ item.logradouro }}</b> — {{ item.bairro }}
+      <br />
+      <small>{{ item.localidade }} - {{ item.uf }} | CEP: {{ item.cep }}</small>
+    </li>
+  </ul>
+</div>
+
 
        <!-- RESULTADO GERAL --> 
 
@@ -78,6 +99,8 @@ const uf =ref('SC')
 const cidade =ref('Florianópolis')
 const rua =ref('')
 const sugestoes =ref([])
+const carregando = ref(false)
+const dropdownAtivo = ref(false)
 
 
 const ufs = [
@@ -86,6 +109,15 @@ const ufs = [
   'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC',
   'SP', 'SE', 'TO'
 ]
+
+// --------------------------
+// FUNÇÃO DE DEBOUNCE
+// --------------------------
+let timer = null
+function debounce(func, delay = 400) {
+  clearTimeout(timer)
+  timer = setTimeout(func, delay)
+}
 
 
 // Função de busca
@@ -115,12 +147,34 @@ function limpar() {
 //quando o usuário digitar a rua , buscar sugestões
 
 async  function onChangeRua() {
-    sugestoes.value = await buscarEnderecos(uf.cidade, cidade.value, rua.value)
+   dropdownAtivo.value = true
+  if(!rua.value || rua.value.length <3){
+    sugestoes.value= []
+    return
+  }
+    sugestoes.value = await buscarEnderecos(uf.value, cidade.value, rua.value)
+
+
+      debounce(async () => {
+    carregando.value = true
+
+    try {
+      sugestoes.value = await buscarEnderecos(
+        uf.value,
+        cidade.value,
+        rua.value
+      )
+    } catch (e) {
+      sugestoes.value = []
+    }
+
+    carregando.value = false
+  })
 }
 
 // quando clicar em uma sugestão
 
-function selecionarEndereco(){
+function selecionarEndereco(item){
     resultado.value = item
     cep.value = item.cep
     rua.value = item.rua
@@ -129,67 +183,114 @@ function selecionarEndereco(){
 
 }
 
+
+// --------------------------
+// FECHAR DROPDOWN AO CLICAR FORA
+// --------------------------
+function fecharSugestoes() {
+  setTimeout(() => {
+    dropdownAtivo.value = false
+  }, 200)
+}
 </script>
 
 <style>
+
 .page {
-  max-width: 600px;
+  max-width: 700px;
   margin: 40px auto;
   padding: 20px;
-  font-family: Arial;
-}
-
-h1 {
-  margin-bottom: 20px;
-}
-
-h2 {
-  margin-top: 30px;
-  margin-bottom: 10px;
+  font-family: Arial, sans-serif;
 }
 
 .form {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   margin-bottom: 20px;
 }
 
 .input {
   flex: 1;
-  padding: 8px;
+  padding: 10px 14px;
   font-size: 16px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  transition: 0.2s;
+}
+
+.input:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
 }
 
 .button {
-  padding: 8px 14px;
+  padding: 10px 16px;
+  background-color: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 8px;
   cursor: pointer;
+  transition: 0.2s;
 }
 
-.resultado {
-  margin-top: 20px;
-  padding: 15px;
-  border: 1px solid #ccc;
+.button:hover {
+  background-color: #1e40af;
 }
+
 .select {
-  padding: 8px;
+  padding: 10px;
   font-size: 16px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
 }
+
+/* DROPDOWN */
 .sugestoes {
-  list-style: none;
-  padding: 0;
-  margin-top: 5px;
-  margin-bottom: 15px;
-  border: 1px solid #ccc;
-  max-height: 200px;
+  background: white;
+  border-radius: 8px;
+  margin-top: 6px;
+  border: 1px solid #d1d5db;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  max-height: 250px;
   overflow-y: auto;
+  padding: 0;
+  list-style: none;
+}
+
+/* ROLAGEM BONITA */
+.sugestoes::-webkit-scrollbar {
+  width: 6px;
+}
+.sugestoes::-webkit-scrollbar-thumb {
+  background: #9ca3af;
+  border-radius: 10px;
+}
+.sugestoes::-webkit-scrollbar-track {
+  background: #f3f4f6;
 }
 
 .sugestoes li {
-  padding: 8px;
+  padding: 12px;
   cursor: pointer;
+  transition: 0.1s;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.sugestoes li:last-child {
+  border-bottom: none;
 }
 
 .sugestoes li:hover {
-  background-color: #f0f0f0;
+  background: #eff6ff;
 }
+
+/* LOADING */
+.loading {
+  padding: 12px;
+  text-align: center;
+  color: #2563eb;
+  font-weight: bold;
+}
+
 </style>
